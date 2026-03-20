@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LightSpeed — Speed of Light Converter on Base</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg:       #010409;
+      --panel:    #060d1a;
+      --border:   #0d2040;
+      --cyan:     #00e5ff;
+      --cyan-dim: rgba(0,229,255,.15);
+      --cyan-glow:rgba(0,229,255,.4);
+      --orange:   #ff6b1a;
+      --orange-dim:rgba(255,107,26,.12);
+      --white:    #e8f4ff;
+      --muted:    #3a5a7a;
+      --success:  #00ff88;
+      --error:    #ff3355;
+      --blue:     #0052ff;
+      --r: 10px;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Rajdhani',sans-serif;background:var(--bg);color:var(--white);min-height:100vh;overflow-x:hidden}
+    body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,229,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.025) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+    body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(0,82,255,.18) 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 80% 100%,rgba(0,229,255,.07) 0%,transparent 50%),radial-gradient(ellipse 40% 30% at 10% 60%,rgba(255,107,26,.05) 0%,transparent 50%);pointer-events:none;z-index:0}
+    .scanline{position:fixed;width:100%;height:2px;background:linear-gradient(transparent,rgba(0,229,255,.05),transparent);animation:scanline 9s linear infinite;pointer-events:none;z-index:1}
+    @keyframes scanline{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}
+    .app{position:relative;z-index:2;max-width:860px;margin:0 auto;padding:36px 20px 80px}
+
+    /* HEADER */
+    header{text-align:center;margin-bottom:40px}
+    .logo-wrap{display:inline-flex;flex-direction:column;align-items:center;gap:14px}
+    .logo-ring{width:82px;height:82px;border-radius:50%;border:2px solid var(--cyan);display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 30px var(--cyan-glow),inset 0 0 20px rgba(0,229,255,.1);animation:ringPulse 3s ease-in-out infinite}
+    @keyframes ringPulse{0%,100%{box-shadow:0 0 20px var(--cyan-glow),inset 0 0 15px rgba(0,229,255,.08)}50%{box-shadow:0 0 55px var(--cyan-glow),inset 0 0 30px rgba(0,229,255,.2)}}
+    .logo-ring::before{content:'';position:absolute;inset:-9px;border-radius:50%;border:1px solid rgba(0,229,255,.2);animation:spin 6s linear infinite}
+    .logo-ring::after{content:'';position:absolute;inset:-18px;border-radius:50%;border:1px dashed rgba(0,229,255,.09);animation:spin 11s linear infinite reverse}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .logo-icon{font-size:36px}
+    h1{font-family:'Orbitron',monospace;font-size:clamp(24px,5vw,44px);font-weight:900;letter-spacing:.1em;color:var(--cyan);text-shadow:0 0 30px var(--cyan-glow),0 0 60px rgba(0,229,255,.15)}
+    .tagline{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+    .c-const{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--orange);letter-spacing:.06em;margin-top:5px;opacity:.75}
+
+    /* WALLET */
+    .wallet-bar{display:flex;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:12px 18px;margin-bottom:20px;gap:12px;flex-wrap:wrap}
+    .w-info{display:flex;align-items:center;gap:10px}
+    .w-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);transition:background .3s}
+    .w-dot.on{background:var(--success);box-shadow:0 0 8px var(--success)}
+    .w-addr{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted)}
+    .w-addr.on{color:var(--white)}
+    .net-badge{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+    .net-badge span{display:inline-block;width:7px;height:7px;background:var(--blue);border-radius:50%;box-shadow:0 0 6px var(--blue)}
+    #connectBtn{background:transparent;border:1px solid var(--cyan);color:var(--cyan);border-radius:6px;padding:8px 18px;font-family:'Orbitron',monospace;font-size:11px;font-weight:700;letter-spacing:.08em;cursor:pointer;transition:all .2s}
+    #connectBtn:hover{background:var(--cyan-dim);box-shadow:0 0 20px var(--cyan-glow);transform:translateY(-1px)}
+
+    /* FEE NOTICE */
+    .fee-notice{background:var(--orange-dim);border:1px solid rgba(255,107,26,.25);border-radius:var(--r);padding:10px 16px;font-size:13px;color:#ffaa66;margin-bottom:20px;display:flex;align-items:center;gap:8px;letter-spacing:.02em}
+
+    /* CARD */
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:32px;position:relative;overflow:hidden}
+    .card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent)}
+    .card::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--orange),transparent);opacity:.4}
+
+    /* UNIT SELECTOR */
+    .unit-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px;justify-content:center}
+    .unit-btn{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:7px 14px;font-family:'JetBrains Mono',monospace;font-size:12px;cursor:pointer;transition:all .2s;letter-spacing:.04em}
+    .unit-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+    .unit-btn.active{background:var(--cyan-dim);border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 12px rgba(0,229,255,.2)}
+
+    /* INPUT */
+    .input-section{display:flex;gap:12px;margin-bottom:20px;align-items:flex-end}
+    .input-wrap{flex:1}
+    .input-label{font-size:11px;text-transform:uppercase;letter-spacing:.15em;color:var(--muted);margin-bottom:8px;display:block}
+    #speedInput{width:100%;background:rgba(0,229,255,.04);border:1px solid var(--border);border-radius:var(--r);padding:14px 18px;font-family:'Orbitron',monospace;font-size:20px;color:var(--white);outline:none;transition:border-color .2s,box-shadow .2s;-moz-appearance:textfield}
+    #speedInput::-webkit-outer-spin-button,#speedInput::-webkit-inner-spin-button{-webkit-appearance:none}
+    #speedInput:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,229,255,.1)}
+    #speedInput::placeholder{color:var(--muted);font-size:16px}
+    .unit-display{background:rgba(255,107,26,.08);border:1px solid rgba(255,107,26,.25);border-radius:var(--r);padding:14px 18px;font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--orange);white-space:nowrap;min-width:100px;text-align:center}
+
+    /* RESULT */
+    .result-box{background:rgba(0,229,255,.03);border:1px solid rgba(0,229,255,.2);border-radius:12px;padding:28px;text-align:center;margin-bottom:20px;position:relative;overflow:hidden;min-height:140px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+    .result-box::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 110%,rgba(0,229,255,.06) 0%,transparent 65%)}
+    .result-label{font-size:11px;text-transform:uppercase;letter-spacing:.2em;color:var(--muted)}
+    .result-percent{font-family:'Orbitron',monospace;font-size:clamp(26px,6vw,50px);font-weight:900;color:var(--cyan);text-shadow:0 0 40px var(--cyan-glow);line-height:1;transition:all .3s;word-break:break-all}
+    .result-fraction{font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--orange);opacity:.9}
+    .result-ms{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted)}
+    .beam{position:absolute;bottom:0;left:0;height:3px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);transition:width .4s cubic-bezier(.4,0,.2,1);width:0%}
+
+    /* GAUGE */
+    .gauge-wrap{margin-bottom:24px}
+    .gauge-label-row{display:flex;justify-content:space-between;font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--muted);margin-bottom:6px;letter-spacing:.05em}
+    .gauge-track{height:6px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden;border:1px solid var(--border)}
+    .gauge-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--cyan));border-radius:3px;width:0%;transition:width .5s cubic-bezier(.4,0,.2,1);box-shadow:0 0 10px var(--cyan-glow);position:relative}
+    .gauge-fill::after{content:'';position:absolute;right:0;top:-2px;width:10px;height:10px;background:var(--cyan);border-radius:50%;box-shadow:0 0 8px var(--cyan)}
+
+    /* BUTTON */
+    #convertBtn{width:100%;padding:16px;background:linear-gradient(135deg,#003366 0%,#001a33 100%);border:1px solid var(--cyan);border-radius:var(--r);color:var(--cyan);font-family:'Orbitron',monospace;font-size:14px;font-weight:700;letter-spacing:.12em;cursor:pointer;transition:all .2s;box-shadow:0 0 20px rgba(0,229,255,.1)}
+    #convertBtn:hover:not(:disabled){background:linear-gradient(135deg,#004488 0%,#002244 100%);box-shadow:0 0 40px rgba(0,229,255,.25);transform:translateY(-2px)}
+    #convertBtn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+    .btn-inner{display:flex;align-items:center;justify-content:center;gap:10px}
+    .spinner{display:none;width:16px;height:16px;border:2px solid rgba(0,229,255,.3);border-top-color:var(--cyan);border-radius:50%;animation:spin .6s linear infinite}
+    .loading .spinner{display:block}
+
+    /* STATUS */
+    #statusArea{margin-top:16px;display:none;flex-direction:column;gap:8px}
+    #statusArea.visible{display:flex}
+    .status-msg{display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:8px;font-size:13px;animation:fadeUp .3s ease;font-family:'Rajdhani',sans-serif;letter-spacing:.02em}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    .status-msg.info{background:rgba(0,82,255,.1);border:1px solid rgba(0,82,255,.3);color:#7ab3ff}
+    .status-msg.success{background:rgba(0,255,136,.08);border:1px solid rgba(0,255,136,.25);color:#6effc0}
+    .status-msg.error{background:rgba(255,51,85,.08);border:1px solid rgba(255,51,85,.25);color:#ff8899}
+    .tx-row{font-family:'JetBrains Mono',monospace;font-size:11px;word-break:break-all}
+    .tx-row a{color:var(--orange);text-decoration:none}
+    .tx-row a:hover{text-decoration:underline}
+
+    /* STATS */
+    .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:24px}
+    .stat-box{background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:var(--r);padding:14px;text-align:center}
+    .stat-val{font-family:'Orbitron',monospace;font-size:16px;font-weight:700;color:var(--cyan)}
+    .stat-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-top:5px}
+
+    /* REF TABLE */
+    .units-ref{margin-top:28px;background:rgba(255,255,255,.01);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+    .units-ref-title{font-family:'Orbitron',monospace;font-size:11px;letter-spacing:.12em;color:var(--muted);padding:12px 16px;border-bottom:1px solid var(--border);text-transform:uppercase}
+    .units-table{width:100%;border-collapse:collapse;font-size:12px;font-family:'JetBrains Mono',monospace}
+    .units-table td{padding:9px 16px;border-bottom:1px solid rgba(13,32,64,.6);color:var(--muted)}
+    .units-table tr:last-child td{border-bottom:none}
+    .units-table td:first-child{color:var(--orange)}
+    .units-table td:nth-child(2){color:var(--white)}
+    .units-table td:last-child{color:var(--cyan);text-align:right}
+    .units-table tr:hover td{background:rgba(0,229,255,.02)}
+
+    /* HISTORY */
+    .hist-section{margin-top:28px}
+    .sect-title{font-family:'Orbitron',monospace;font-size:11px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+    .sect-title::after{content:'';flex:1;height:1px;background:var(--border)}
+    #histList{display:flex;flex-direction:column;gap:6px}
+    .hist-item{background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-size:13px;animation:fadeUp .3s ease;flex-wrap:wrap;gap:6px}
+    .hist-input{font-family:'Orbitron',monospace;font-size:12px;color:var(--orange)}
+    .hist-result{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--cyan)}
+    .hist-tx{font-size:11px}
+    .hist-tx a{color:var(--muted);text-decoration:none}
+    .hist-tx a:hover{color:var(--orange)}
+
+    footer{text-align:center;margin-top:40px;font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:2;letter-spacing:.04em}
+    footer a{color:var(--cyan);text-decoration:none}
+
+    @media(max-width:540px){.stats-grid{grid-template-columns:repeat(2,1fr)}.card{padding:20px}.input-section{flex-direction:column}}
+  </style>
+</head>
+<body>
+
+<div class="scanline"></div>
+
+<div class="app">
+
+  <header>
+    <div class="logo-wrap">
+      <div class="logo-ring"><div class="logo-icon">⚡</div></div>
+      <h1>LIGHTSPEED</h1>
+      <p class="tagline">Speed of Light Converter · Base Blockchain</p>
+      <p class="c-const">c = 299,792,458 m/s &nbsp;|&nbsp; Owner: 0x9BbE…89Bac</p>
+    </div>
+  </header>
+
+  <div class="wallet-bar">
+    <div class="w-info">
+      <div class="w-dot" id="wDot"></div>
+      <div class="w-addr" id="wAddr">Not connected</div>
+    </div>
+    <div class="net-badge"><span></span>Base Mainnet</div>
+    <button id="connectBtn">⬡ CONNECT WALLET</button>
+  </div>
+
+  <div class="fee-notice">
+    ⛓ Every conversion is logged on Base · Fee: <strong id="feeDisplay">&nbsp;0.0001 ETH</strong> — paid to contract owner
+  </div>
+
+  <div class="card">
+
+    <div class="unit-row" id="unitRow">
+      <button class="unit-btn active" data-unit="ms"    data-label="m/s"       data-factor="1">m/s</button>
+      <button class="unit-btn"        data-unit="kmh"   data-label="km/h"       data-factor="0.27778">km/h</button>
+      <button class="unit-btn"        data-unit="mph"   data-label="mph"        data-factor="0.44704">mph</button>
+      <button class="unit-btn"        data-unit="kmps"  data-label="km/s"       data-factor="1000">km/s</button>
+      <button class="unit-btn"        data-unit="mach"  data-label="Mach"       data-factor="343">Mach</button>
+      <button class="unit-btn"        data-unit="knots" data-label="Knots"      data-factor="0.514444">Knots</button>
+      <button class="unit-btn"        data-unit="fts"   data-label="ft/s"       data-factor="0.3048">ft/s</button>
+      <button class="unit-btn"        data-unit="mips"  data-label="mi/s"       data-factor="1609.34">mi/s</button>
+      <button class="unit-btn"        data-unit="cms"   data-label="cm/s"       data-factor="0.01">cm/s</button>
+      <button class="unit-btn"        data-unit="furl"  data-label="furlong/s"  data-factor="201.168">furlong/s</button>
+    </div>
+
+    <div class="input-section">
+      <div class="input-wrap">
+        <label class="input-label">Enter Speed Value</label>
+        <input type="number" id="speedInput" placeholder="e.g. 300000" min="0" step="any"/>
+      </div>
+      <div class="unit-display" id="unitDisplay">m/s</div>
+    </div>
+
+    <div class="result-box" id="resultBox">
+      <div class="result-label">Fraction of Speed of Light (c)</div>
+      <div class="result-percent" id="resultPercent">—</div>
+      <div class="result-fraction" id="resultFraction"></div>
+      <div class="result-ms" id="resultMs"></div>
+      <div class="beam" id="beam"></div>
+    </div>
+
+    <div class="gauge-wrap">
+      <div class="gauge-label-row">
+        <span>0c</span><span>0.001c</span><span>0.01c</span><span>0.1c</span><span>1c</span>
+      </div>
+      <div class="gauge-track"><div class="gauge-fill" id="gaugeFill"></div></div>
+    </div>
+
+    <button id="convertBtn" disabled>
+      <div class="btn-inner">
+        <div class="spinner"></div>
+        <span id="btnText">⚡ CONNECT WALLET TO CONVERT</span>
+      </div>
+    </button>
+
+    <div id="statusArea"></div>
+
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-val" id="statConv">—</div><div class="stat-lbl">Total Conversions</div></div>
+      <div class="stat-box"><div class="stat-val" id="statFee">—</div><div class="stat-lbl">Fee / Convert</div></div>
+      <div class="stat-box"><div class="stat-val" id="statCollected">—</div><div class="stat-lbl">Collected (ETH)</div></div>
+    </div>
+  </div>
+
+  <div class="units-ref">
+    <div class="units-ref-title">📡 Notable Speeds vs Speed of Light</div>
+    <table class="units-table">
+      <tr><td>Walking</td>       <td>1.4 m/s</td>        <td>0.0000000047c</td></tr>
+      <tr><td>Sound (air)</td>   <td>343 m/s</td>         <td>0.00000114c</td></tr>
+      <tr><td>Bullet</td>        <td>900 m/s</td>         <td>0.00000300c</td></tr>
+      <tr><td>Concorde</td>      <td>603 m/s</td>         <td>0.00000201c</td></tr>
+      <tr><td>ISS Orbit</td>     <td>7,660 m/s</td>       <td>0.0000256c</td></tr>
+      <tr><td>Earth (sun)</td>   <td>29,783 m/s</td>      <td>0.0000993c</td></tr>
+      <tr><td>Voyager 1</td>     <td>17,000 m/s</td>      <td>0.0000567c</td></tr>
+      <tr><td>Light (c)</td>     <td>299,792,458 m/s</td> <td>1.0000000c ✦</td></tr>
+    </table>
+  </div>
+
+  <div class="hist-section">
+    <div class="sect-title">On-Chain Session Log</div>
+    <div id="histList"><p style="color:var(--muted);font-size:13px;font-family:'JetBrains Mono',monospace;">// No conversions yet</p></div>
+  </div>
+
+  <footer>
+    <p>LIGHTSPEED · Deployed on <a href="https://basescan.org" target="_blank">Base</a></p>
+    <p>Owner: <a href="https://basescan.org/address/0x9BbE3f747011fEe98DD86DF9eea9DD92FFA89Bac" target="_blank">0x9BbE3f…89Bac</a></p>
+    <p>c = 299,792,458 m/s · SI definition · exact</p>
+  </footer>
+
+</div>
+
+<script>
+/* ══ CONFIG ══ */
+const CONTRACT_ADDRESS = "0xA769EC669d27CD14E4Af029aDab32E1eC9A53476";
+const BASE_CHAIN_ID    = "0x2105";
+const C                = 299_792_458;
+
+const ABI = [
+  {"inputs":[{"internalType":"string","name":"inputUnit","type":"string"},{"internalType":"string","name":"inputValue","type":"string"},{"internalType":"string","name":"percentOfC","type":"string"}],"name":"logConversion","outputs":[{"internalType":"uint256","name":"conversionId","type":"uint256"}],"stateMutability":"payable","type":"function"},
+  {"inputs":[],"name":"conversionFee","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+  {"inputs":[],"name":"getStats","outputs":[{"internalType":"uint256","name":"_totalConversions","type":"uint256"},{"internalType":"uint256","name":"_totalFeesCollected","type":"uint256"},{"internalType":"uint256","name":"_currentFee","type":"uint256"},{"internalType":"uint256","name":"_contractBalance","type":"uint256"}],"stateMutability":"view","type":"function"}
+];
+
+let provider, signer, contract;
+let isConnected = false;
+let contractFee = ethers.utils.parseEther("0.0001");
+let activeUnit  = { unit:"ms", label:"m/s", factor:1 };
+
+/* ══ UNIT BUTTONS ══ */
+document.querySelectorAll(".unit-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".unit-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeUnit = { unit:btn.dataset.unit, label:btn.dataset.label, factor:parseFloat(btn.dataset.factor) };
+    document.getElementById("unitDisplay").textContent = activeUnit.label;
+    recalcLive();
+  });
+});
+
+/* ══ LIVE CALC ══ */
+document.getElementById("speedInput").addEventListener("input", recalcLive);
+
+function recalcLive() {
+  const val = parseFloat(document.getElementById("speedInput").value);
+  if (isNaN(val) || val < 0) {
+    document.getElementById("resultPercent").textContent  = "—";
+    document.getElementById("resultFraction").textContent = "";
+    document.getElementById("resultMs").textContent       = "";
+    document.getElementById("beam").style.width           = "0%";
+    document.getElementById("gaugeFill").style.width      = "0%";
+    return;
+  }
+  const ms       = val * activeUnit.factor;
+  const fraction = ms / C;
+  const pct      = fraction * 100;
+
+  let pctStr;
+  if (pct === 0)        pctStr = "0%";
+  else if (pct >= 100)  pctStr = "100% = c";
+  else if (pct >= 0.01) pctStr = pct.toFixed(4) + "%";
+  else if (pct >= 1e-6) pctStr = pct.toExponential(3) + "%";
+  else                  pctStr = pct.toExponential(2) + "%";
+
+  document.getElementById("resultPercent").textContent  = pctStr + " of c";
+  document.getElementById("resultFraction").textContent = "1/" + (fraction > 0 ? Math.round(1/fraction).toLocaleString() : "∞") + " c";
+  document.getElementById("resultMs").textContent       = ms.toLocaleString(undefined,{maximumFractionDigits:4}) + " m/s";
+
+  const logFill = fraction > 0 ? Math.min(100,(Math.log10(fraction*1e10)/10)*100) : 0;
+  document.getElementById("gaugeFill").style.width = Math.max(0,Math.min(100,logFill)) + "%";
+  document.getElementById("beam").style.width      = Math.min(100,fraction*100) + "%";
+}
+
+/* ══ WALLET ══ */
+document.getElementById("connectBtn").addEventListener("click", connectWallet);
+
+async function connectWallet() {
+  if (!window.ethereum) { showStatus("error","🦊 No wallet detected. Install MetaMask."); return; }
+  try {
+    showStatus("info","Requesting wallet access…");
+    await window.ethereum.request({ method:"eth_requestAccounts" });
+    try {
+      await window.ethereum.request({ method:"wallet_switchEthereumChain", params:[{chainId:BASE_CHAIN_ID}] });
+    } catch(e) {
+      if (e.code === 4902) {
+        await window.ethereum.request({ method:"wallet_addEthereumChain", params:[{chainId:BASE_CHAIN_ID,chainName:"Base",nativeCurrency:{name:"Ether",symbol:"ETH",decimals:18},rpcUrls:["https://mainnet.base.org"],blockExplorerUrls:["https://basescan.org"]}] });
+      } else throw e;
+    }
+    provider = new ethers.providers.Web3Provider(window.ethereum);
+    signer   = provider.getSigner();
+    contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+    const addr = await signer.getAddress();
+    isConnected = true;
+    document.getElementById("wDot").classList.add("on");
+    document.getElementById("wAddr").textContent = addr.slice(0,6)+"…"+addr.slice(-4);
+    document.getElementById("wAddr").classList.add("on");
+    document.getElementById("connectBtn").textContent = "✓ CONNECTED";
+    document.getElementById("connectBtn").style.cssText = "border-color:var(--success);color:var(--success);cursor:default;";
+    document.getElementById("convertBtn").disabled = false;
+    document.getElementById("btnText").textContent = "⚡ CONVERT + SIGN TRANSACTION";
+    clearStatus();
+    await loadStats();
+  } catch(e) {
+    showStatus("error","Connection failed: "+(e.message||e));
+  }
+}
+
+/* ══ CONVERT + TX ══ */
+document.getElementById("convertBtn").addEventListener("click", async () => {
+  const rawVal = document.getElementById("speedInput").value.trim();
+  if (!rawVal || isNaN(parseFloat(rawVal))) { showStatus("error","Please enter a valid speed value."); return; }
+
+  const val      = parseFloat(rawVal);
+  const ms       = val * activeUnit.factor;
+  const fraction = ms / C;
+  const pct      = fraction * 100;
+  let pctStr;
+  if (pct >= 100)       pctStr = "100%";
+  else if (pct >= 0.01) pctStr = pct.toFixed(6)+"%";
+  else                  pctStr = pct.toExponential(4)+"%";
+
+  setBtnLoading(true);
+  clearStatus();
+  try {
+    try { contractFee = await contract.conversionFee(); } catch(_) {}
+    showStatus("info","🔗 Awaiting wallet signature for Base transaction…");
+    const tx = await contract.logConversion(
+      activeUnit.label,
+      rawVal+" "+activeUnit.label,
+      pctStr+" of c",
+      { value: contractFee }
+    );
+    showStatus("info","⏳ Transaction submitted — waiting for confirmation…");
+    setTxLink(tx.hash);
+    const receipt = await tx.wait();
+    showStatus("success","✅ Confirmed in block #"+receipt.blockNumber+" — Logged on Base!");
+    setTxLink(tx.hash);
+    addHistory(rawVal, activeUnit.label, pctStr, tx.hash);
+    await loadStats();
+  } catch(e) {
+    if (e.code===4001||e.code==="ACTION_REJECTED") showStatus("error","🚫 Transaction rejected.");
+    else showStatus("error","❌ "+(e.reason||e.message||"Unknown error"));
+  } finally {
+    setBtnLoading(false);
+  }
+});
+
+/* ══ STATS ══ */
+async function loadStats() {
+  try {
+    const [total,collected,fee] = await contract.getStats();
+    contractFee = fee;
+    const feeEth = parseFloat(ethers.utils.formatEther(fee));
+    document.getElementById("statConv").textContent      = total.toString();
+    document.getElementById("statFee").textContent       = feeEth.toFixed(4)+" ETH";
+    document.getElementById("statCollected").textContent = parseFloat(ethers.utils.formatEther(collected)).toFixed(5);
+    document.getElementById("feeDisplay").textContent    = " "+feeEth.toFixed(4)+" ETH";
+  } catch(_) {}
+}
+
+/* ══ HISTORY ══ */
+function addHistory(val, unit, pctStr, txHash) {
+  const list = document.getElementById("histList");
+  const ph   = list.querySelector("p");
+  if (ph) ph.remove();
+  const el = document.createElement("div");
+  el.className = "hist-item";
+  el.innerHTML = `<span class="hist-input">${esc(val)} ${esc(unit)}</span><span class="hist-result">${esc(pctStr)} of c</span><span class="hist-tx"><a href="https://basescan.org/tx/${txHash}" target="_blank">TX ↗</a></span>`;
+  list.prepend(el);
+}
+
+/* ══ UI HELPERS ══ */
+let txEl = null;
+function clearStatus() {
+  const a = document.getElementById("statusArea");
+  a.innerHTML=""; a.classList.remove("visible"); txEl=null;
+}
+function showStatus(type,msg) {
+  const a = document.getElementById("statusArea");
+  a.classList.add("visible");
+  a.querySelectorAll(".status-msg."+type).forEach(e=>e.remove());
+  const d = document.createElement("div");
+  d.className="status-msg "+type; d.textContent=msg; a.appendChild(d);
+}
+function setTxLink(hash) {
+  const a = document.getElementById("statusArea");
+  a.classList.add("visible");
+  if (!txEl) { txEl=document.createElement("div"); txEl.className="status-msg info tx-row"; a.appendChild(txEl); }
+  txEl.innerHTML=`🔍 TX: <a href="https://basescan.org/tx/${hash}" target="_blank">${hash.slice(0,20)}…${hash.slice(-6)}</a>`;
+}
+function setBtnLoading(on) {
+  const btn = document.getElementById("convertBtn");
+  btn.disabled=on;
+  if (on) { btn.classList.add("loading"); document.getElementById("btnText").textContent="Processing…"; }
+  else    { btn.classList.remove("loading"); document.getElementById("btnText").textContent="⚡ CONVERT + SIGN TRANSACTION"; }
+}
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+if (window.ethereum) {
+  window.ethereum.on("accountsChanged",()=>location.reload());
+  window.ethereum.on("chainChanged",()=>location.reload());
+}
+</script>
+</body>
+</html>
